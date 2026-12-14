@@ -77,8 +77,9 @@ export function CourseDetailsDrawer({ course, teachers, schedules, commonDiscipl
   
   // Guideline 1: Status Validation
   const getValidatedStatus = (status: string) => {
-    const allowed = ["Matriculas Abertas", "Turma Iniciada (Aceitando novos alunos)"];
-    return allowed.includes(status) ? status : "Matriculas Abertas";
+    const allowed = ["Matrículas Abertas", "Turma Iniciada (Aceitando novos alunos)", "Inscrições Abertas"];
+    if (status === "Matriculas Abertas") return "Matrículas Abertas";
+    return allowed.includes(status) ? status : "Matrículas Abertas";
   };
   const validatedStatus = getValidatedStatus(course.enrollmentStatus);
   
@@ -880,7 +881,9 @@ export function CourseDetailsDrawer({ course, teachers, schedules, commonDiscipl
                       <div>
                         <p className="text-[10px] font-bold text-indigo-200 uppercase tracking-widest mb-1">Status</p>
                         <p className="font-black text-base italic">
-                          {s.className === 'LAND-T02/26' ? 'Matrículas Abertas' : (s.status === 'active' ? 'Turma Iniciada (Aceitando alunos)' : 'Matrículas Abertas')}
+                          {s.className === 'LAND-T02/26' || (s.startDate && new Date(s.startDate + 'T00:00:00') > new Date()) || s.status !== 'active'
+                            ? 'Matrículas Abertas'
+                            : 'Turma Iniciada (Aceitando alunos)'}
                         </p>
                       </div>
                       <div>

@@ -16,10 +16,18 @@ import {
   X, 
   Plus,
   ShieldCheck,
+  UploadCloud,
   UserCheck
 } from 'lucide-react';
 import Image from 'next/image';
 import { Button } from '../ui/Button';
+import { ConfirmationModal } from '../ui/ConfirmationModal';
+import { showToast } from '../ui/Toast';
+import {
+  prepararAtualizacaoClusterB,
+  aplicarAtualizacaoClusterB,
+  PlanoClusterB
+} from '@/lib/atualizacao-cluster-b-2026-12';
 import { SidebarItem } from './SidebarItem';
 import { DashboardOverview } from './DashboardOverview';
 import { SchedulesList } from './SchedulesList';
@@ -65,6 +73,50 @@ export function AdminPortal({
   const [isNewCourseModalOpen, setIsNewCourseModalOpen] = useState(false);
   const [isNewTeacherModalOpen, setIsNewTeacherModalOpen] = useState(false);
   const [viewingScheduleId, setViewingScheduleId] = useState<string | null>(null);
+
+  const [clusterBPreparando, setClusterBPreparando] = useState(false);
+  const [clusterBConfirmOpen, setClusterBConfirmOpen] = useState(false);
+  const [clusterBResumo, setClusterBResumo] = useState('');
+  const [clusterBPlano, setClusterBPlano] = useState<PlanoClusterB | null>(null);
+  const [clusterBAplicando, setClusterBAplicando] = useState(false);
+
+  const handlePrepararClusterB = async () => {
+    setClusterBPreparando(true);
+    try {
+      const prep = await prepararAtualizacaoClusterB();
+      if (!prep.ok) {
+        showToast({
+          type: 'error',
+          title: 'Atualizar Cluster B',
+          message: prep.message,
+        });
+        return;
+      }
+
+      setClusterBResumo(prep.resumo);
+      setClusterBPlano(prep.plano);
+      setClusterBConfirmOpen(true);
+    } finally {
+      setClusterBPreparando(false);
+    }
+  };
+
+  const handleConfirmarClusterB = async () => {
+    if (!clusterBPlano) return;
+    setClusterBAplicando(true);
+    try {
+      const res = await aplicarAtualizacaoClusterB(clusterBPlano);
+      setClusterBConfirmOpen(false);
+      setClusterBPlano(null);
+      showToast({
+        type: res.ok ? 'success' : 'error',
+        title: 'Atualizar Cluster B',
+        message: res.message,
+      });
+    } finally {
+      setClusterBAplicando(false);
+    }
+  };
 
   const viewingSchedule = schedules.find(s => s.id === viewingScheduleId);
 
@@ -235,6 +287,17 @@ export function AdminPortal({
           </h1>
           {isAdmin && activeTab !== 'dashboard' && activeTab !== 'teacher-list' && activeTab !== 'users' && activeTab !== 'leads' && (
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
+              {activeTab === 'schedules' && (
+                <Button
+                  variant="secondary"
+                  className="w-full sm:w-auto cursor-pointer border-indigo-200 text-indigo-700 hover:bg-indigo-50 shadow-xs"
+                  onClick={handlePrepararClusterB}
+                  disabled={clusterBPreparando}
+                >
+                  <UploadCloud className="w-5 h-5 text-indigo-600" />
+                  {clusterBPreparando ? 'Validando Cluster B...' : 'Atualizar Cluster B (Word 14/12)'}
+                </Button>
+              )}
               <Button className="w-full sm:w-auto cursor-pointer" onClick={() => {
                 if (activeTab === 'schedules') setIsNewScheduleModalOpen(true);
                 if (activeTab === 'courses') setIsNewCourseModalOpen(true);
@@ -311,6 +374,25 @@ export function AdminPortal({
           holidays={holidays}
         />
       )}
+
+      <ConfirmationModal
+        isOpen={clusterBConfirmOpen}
+        title="Atualizar Cluster B"
+        message={(
+          <span className="block whitespace-pre-line text-left text-xs text-gray-600 leading-relaxed max-h-72 overflow-y-auto pr-1 font-normal">
+            {clusterBResumo}
+          </span>
+        ) as unknown as string}
+        confirmText="Aplicar"
+        confirmVariant="primary"
+        loading={clusterBAplicando}
+        onConfirm={handleConfirmarClusterB}
+        onCancel={() => {
+          if (clusterBAplicando) return;
+          setClusterBConfirmOpen(false);
+          setClusterBPlano(null);
+        }}
+      />
     </div>
   );
 }
